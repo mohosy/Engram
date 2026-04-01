@@ -1,0 +1,16 @@
+# Engram AI — Node Parameters
+
+engram_perception:
+  ros__parameters:
+    robot_id: "robot_1"
+    yolo_model: "yolov8n.pt"
+    confidence_threshold: 0.4
+    process_rate_hz: 2.0
+
+engram_memory:
+  ros__parameters:
+    memory_dir: "./engram_memory"
+
+engram_query:
+  ros__parameters:
+    memory_dir: "./engram_memory"

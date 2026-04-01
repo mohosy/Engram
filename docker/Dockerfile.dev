@@ -1,0 +1,78 @@
+# ============================================================
+# Engram AI — Development Container
+# ROS2 Humble + Gazebo + Nav2 + RTAB-Map + Python ML deps
+# ============================================================
+
+FROM osrf/ros:humble-desktop-full
+
+SHELL ["/bin/bash", "-c"]
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ---- System Dependencies ----
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-pip \
+    python3-dev \
+    python3-colcon-common-extensions \
+    ros-humble-rtabmap-ros \
+    ros-humble-navigation2 \
+    ros-humble-nav2-bringup \
+    ros-humble-turtlebot3-gazebo \
+    ros-humble-turtlebot3-navigation2 \
+    ros-humble-turtlebot3-teleop \
+    ros-humble-cv-bridge \
+    ros-humble-tf2-ros \
+    ros-humble-tf2-geometry-msgs \
+    ros-humble-gazebo-ros-pkgs \
+    ros-humble-rviz2 \
+    git \
+    vim \
+    wget \
+    && rm -rf /var/lib/apt/lists/*
+
+# ---- Python ML Dependencies (split to avoid timeouts) ----
+# Install PyTorch first (largest download, most likely to timeout)
+RUN pip3 install --no-cache-dir --timeout=300 --retries=3 \
+    torch>=2.0.0 \
+    numpy>=1.24.0 \
+    scipy>=1.10.0
+
+# Install ML libs
+RUN pip3 install --no-cache-dir --timeout=300 --retries=3 \
+    open-clip-torch>=2.20.0 \
+    ultralytics>=8.0.0
+
+# Install remaining deps
+RUN pip3 install --no-cache-dir --timeout=300 --retries=3 \
+    chromadb>=0.4.0 \
+    opencv-python>=4.8.0 \
+    pydantic>=2.0.0 \
+    fastapi>=0.100.0 \
+    uvicorn>=0.22.0 \
+    httpx>=0.24.0 \
+    pytest>=8.0.0
+
+# Fix ROS2 pytest plugin conflicts
+RUN pip3 uninstall -y launch-testing-ros launch-testing 2>/dev/null; true
+
+# ---- TurtleBot3 Environment ----
+ENV TURTLEBOT3_MODEL=waffle
+ENV GAZEBO_MODEL_PATH=/opt/ros/humble/share/turtlebot3_gazebo/models:$GAZEBO_MODEL_PATH
+
+# ---- Workspace ----
+WORKDIR /engram_ws/src/engram
+COPY . .
+
+WORKDIR /engram_ws
+
+# Build the ROS2 workspace
+RUN source /opt/ros/humble/setup.bash && \
+    colcon build --symlink-install --packages-select engram
+
+# ---- Entrypoint ----
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["bash"]

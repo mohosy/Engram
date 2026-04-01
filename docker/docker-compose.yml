@@ -1,0 +1,50 @@
+# Engram AI — Docker Compose
+#
+# Usage:
+#   docker compose -f docker/docker-compose.yml up engram-dev
+#
+# For GUI (Gazebo/RViz) on macOS, you need XQuartz:
+#   1. brew install --cask xquartz
+#   2. Open XQuartz -> Preferences -> Security -> Allow connections from network clients
+#   3. Restart XQuartz
+#   4. xhost +localhost
+#   5. docker compose -f docker/docker-compose.yml up engram-gui
+
+services:
+  # Headless dev (tests, API, no GUI)
+  engram-dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    container_name: engram-dev
+    volumes:
+      - ../:/engram_ws/src/engram  # Live code reload
+      - engram-memory:/engram_ws/engram_memory  # Persist robot memory
+    stdin_open: true
+    tty: true
+
+  # GUI mode (Gazebo + RViz via X11 forwarding)
+  engram-gui:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    container_name: engram-gui
+    volumes:
+      - ../:/engram_ws/src/engram
+      - engram-memory:/engram_ws/engram_memory
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    environment:
+      - DISPLAY=host.docker.internal:0
+      - QT_X11_NO_MITSHM=1
+      - LIBGL_ALWAYS_SOFTWARE=1  # Software rendering (works everywhere)
+    stdin_open: true
+    tty: true
+    command: >
+      bash -c "
+        source /opt/ros/humble/setup.bash &&
+        source /engram_ws/install/setup.bash &&
+        ros2 launch engram sim.launch.py
+      "
+
+volumes:
+  engram-memory:
