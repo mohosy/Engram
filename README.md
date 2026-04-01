@@ -84,6 +84,7 @@ python -m uvicorn cloud.server:app --host 0.0.0.0 --port 8001
 | `/api/objects` | GET | List all remembered objects |
 | `/api/stats` | GET | Memory statistics |
 | `/api/cloud/fleet/*` | GET | Proxy to cloud sync server |
+| `/api/admin/keys/*` | POST/GET | API key management (admin) |
 | `/health` | GET | Health check |
 
 ### Cloud Sync API (port 8001)
@@ -95,6 +96,31 @@ python -m uvicorn cloud.server:app --host 0.0.0.0 --port 8001
 | `/api/fleet/stats` | GET | Fleet-wide statistics |
 | `/api/fleet/objects` | GET | List all objects at a site |
 | `/api/fleet/sync-history` | GET | Sync audit log |
+
+## Security
+
+Engram supports **API key authentication** and **rate limiting** for production deployments:
+
+```bash
+# Enable auth
+export ENGRAM_AUTH_ENABLED=true
+export ENGRAM_ADMIN_KEY=your-admin-secret
+export ENGRAM_RATE_LIMIT=60  # requests per minute per key
+
+# Generate API keys for customers
+curl -X POST "http://localhost:8000/api/admin/keys/generate?name=warehouse-alpha&customer_id=acme-corp" \
+     -H "X-Admin-Key: your-admin-secret"
+
+# Use API key in requests
+curl http://localhost:8000/api/objects -H "X-API-Key: engram_..."
+```
+
+Features:
+- SHA-256 hashed key storage (raw keys never stored)
+- Per-key rate limiting with sliding window
+- Usage tracking for billing
+- Key revocation
+- Public paths (`/`, `/health`, `/docs`) always accessible
 
 ## Tech Stack
 
@@ -122,7 +148,7 @@ cloud/                  # Cloud sync server
 simulation/             # Gazebo warehouse world
 engram_bringup/         # ROS2 launch files + config
 docker/                 # Development containers
-tests/                  # 54 tests, all passing
+tests/                  # 73 tests, all passing
 scripts/                # Convenience scripts
 ```
 

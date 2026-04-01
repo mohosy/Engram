@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from engram.api.auth import AuthMiddleware, admin_router
 from engram.core.memory_store import MemoryStore
 from engram.core.models import MemoryQuery, ObjectMemory, Position3D, SyncPayload
 from engram.core.semantic_labeler import SemanticLabeler
@@ -61,6 +62,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Auth + rate limiting (enabled via ENGRAM_AUTH_ENABLED=true)
+app.add_middleware(AuthMiddleware)
+
+# Admin routes for API key management
+app.include_router(admin_router)
 
 
 # ---------------------------------------------------------------------------

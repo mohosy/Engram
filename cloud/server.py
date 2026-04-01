@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from cloud.models import (
@@ -117,6 +118,22 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+# CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Auth + rate limiting (enabled via ENGRAM_AUTH_ENABLED=true)
+try:
+    from engram.api.auth import AuthMiddleware, admin_router
+    app.add_middleware(AuthMiddleware)
+    app.include_router(admin_router)
+except ImportError:
+    pass  # Cloud can run standalone without engram package
 
 
 def _get_db():
