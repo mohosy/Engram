@@ -1,0 +1,16 @@
+pyproject.toml
+setup.py
+setup.cfg
+package.xml
+engram/
+cloud/
+tests/
+docker/
+simulation/
+engram_msgs/
+engram_bringup/
+scripts/
+*.pdf
+engram_memory/
+.pytest_cache/
+__pycache__/
