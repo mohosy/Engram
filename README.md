@@ -34,7 +34,7 @@ Robot Sensors ──> Perception (YOLOv8 + CLIP) ──> Memory Store (ChromaDB)
 
 **Cloud Sync** (`cloud/`) — FastAPI server for fleet memory synchronization with multi-site support.
 
-**REST API** (`engram/api/`) — HTTP interface for non-ROS integrations and dashboards.
+**REST API + Dashboard** (`engram/api/`) — HTTP interface for non-ROS integrations, plus a built-in 3D developer dashboard.
 
 ## Quick Start
 
@@ -45,11 +45,19 @@ pip install pydantic scipy chromadb numpy opencv-python pytest fastapi uvicorn h
 python -m pytest tests/ -v
 ```
 
-### Run the REST API
+### Run the Dashboard + REST API
 
 ```bash
 python -m uvicorn engram.api.server:app --host 0.0.0.0 --port 8000
-# Visit http://localhost:8000/docs
+# Dashboard:  http://localhost:8000
+# API Docs:   http://localhost:8000/docs
+```
+
+### Seed Demo Data
+
+```bash
+# With both servers running:
+python scripts/seed_demo_data.py
 ```
 
 ### Run the Cloud Sync Server
@@ -71,9 +79,11 @@ python -m uvicorn cloud.server:app --host 0.0.0.0 --port 8001
 ### Edge Memory API (port 8000)
 | Endpoint | Method | Description |
 |----------|--------|-------------|
+| `/` | GET | **Developer Dashboard** — 3D memory viewer |
 | `/api/query` | POST | Search memory by natural language |
 | `/api/objects` | GET | List all remembered objects |
 | `/api/stats` | GET | Memory statistics |
+| `/api/cloud/fleet/*` | GET | Proxy to cloud sync server |
 | `/health` | GET | Health check |
 
 ### Cloud Sync API (port 8001)
@@ -112,7 +122,7 @@ cloud/                  # Cloud sync server
 simulation/             # Gazebo warehouse world
 engram_bringup/         # ROS2 launch files + config
 docker/                 # Development containers
-tests/                  # 39 tests, all passing
+tests/                  # 54 tests, all passing
 scripts/                # Convenience scripts
 ```
 

@@ -132,7 +132,8 @@ class MemoryStore:
                 confidence=detection.confidence,
                 embedding=detection.embedding,
                 robot_id=detection.robot_id,
-                timestamp=detection.timestamp,
+                first_seen=detection.timestamp,
+                last_seen=detection.timestamp,
             )
             self._objects[obj.object_id] = obj
             self._upsert_to_chromadb(obj)

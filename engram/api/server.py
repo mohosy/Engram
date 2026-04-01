@@ -3,14 +3,21 @@ FastAPI server for the Engram memory API.
 
 This is the REST interface that non-ROS integrations
 and the developer dashboard use to access robot memory.
+
+Serves both the API endpoints and the web dashboard.
 """
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from engram.core.memory_store import MemoryStore
@@ -26,6 +33,8 @@ from engram.core.spatial_index import SpatialIndex
 _store: Optional[MemoryStore] = None
 _labeler: Optional[SemanticLabeler] = None
 _spatial: Optional[SpatialIndex] = None
+
+CLOUD_SYNC_URL = os.environ.get("ENGRAM_CLOUD_URL", "http://localhost:8001")
 
 
 @asynccontextmanager
@@ -43,6 +52,14 @@ app = FastAPI(
     description="Spatial memory engine for robot fleets",
     version="0.1.0",
     lifespan=lifespan,
+)
+
+# CORS for dashboard development
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -77,7 +94,25 @@ class StatsResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Endpoints
+# Dashboard
+# ---------------------------------------------------------------------------
+
+DASHBOARD_PATH = Path(__file__).parent / "dashboard.html"
+
+
+@app.get("/", response_class=HTMLResponse)
+async def dashboard():
+    """Serve the developer dashboard."""
+    if DASHBOARD_PATH.exists():
+        return HTMLResponse(content=DASHBOARD_PATH.read_text(), status_code=200)
+    return HTMLResponse(
+        content="<h1>Dashboard not found</h1><p>Visit /docs for API docs.</p>",
+        status_code=200,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Core API Endpoints
 # ---------------------------------------------------------------------------
 
 @app.get("/health")
@@ -124,6 +159,47 @@ async def sync_memories(payload: SyncPayload):
     new_count = _store.merge_remote_objects(payload.objects)
     _spatial.rebuild(_store.get_all_objects())
     return {"merged": new_count, "total": _store.get_object_count()}
+
+
+# ---------------------------------------------------------------------------
+# Cloud Proxy Endpoints
+# Forwards requests to the Cloud Sync Server so the dashboard
+# can show fleet data without CORS issues.
+# ---------------------------------------------------------------------------
+
+@app.get("/api/cloud/fleet/robots")
+async def proxy_fleet_robots():
+    return await _proxy_cloud("/api/fleet/robots")
+
+
+@app.get("/api/cloud/fleet/stats")
+async def proxy_fleet_stats():
+    return await _proxy_cloud("/api/fleet/stats")
+
+
+@app.get("/api/cloud/fleet/objects")
+async def proxy_fleet_objects(request: Request):
+    params = dict(request.query_params)
+    return await _proxy_cloud("/api/fleet/objects", params=params)
+
+
+@app.get("/api/cloud/fleet/sync-history")
+async def proxy_sync_history(request: Request):
+    params = dict(request.query_params)
+    return await _proxy_cloud("/api/fleet/sync-history", params=params)
+
+
+async def _proxy_cloud(path: str, params: dict = None):
+    """Forward a GET request to the cloud sync server."""
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(f"{CLOUD_SYNC_URL}{path}", params=params)
+            return resp.json()
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Cloud sync server not available at {CLOUD_SYNC_URL}",
+        )
 
 
 # ---------------------------------------------------------------------------
